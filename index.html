@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REFLEX — 반응속도 테스트</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --border: #2a2a3a;
+    --accent: #e8ff3c;
+    --accent2: #ff3c6e;
+    --accent3: #3cffdd;
+    --text: #f0f0f0;
+    --muted: #666680;
+    --wait: #1a1a2e;
+    --ready: #e8ff3c;
+    --go: #3cffdd;
+    --fail: #ff3c6e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Space Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* Grid background */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(232,255,60,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,255,60,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 520px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+  }
+
+  .title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(52px, 12vw, 80px);
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    line-height: 1;
+    text-shadow: 0 0 30px rgba(232,255,60,0.4), 0 0 60px rgba(232,255,60,0.15);
+    animation: flicker 8s infinite;
+  }
+
+  .subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  @keyframes flicker {
+    0%,95%,100% { opacity: 1; }
+    96% { opacity: 0.85; }
+    97% { opacity: 1; }
+    98% { opacity: 0.9; }
+  }
+
+  /* Main game zone */
+  .game-zone {
+    position: relative;
+    height: 260px;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    overflow: hidden;
+    background: var(--panel);
+  }
+
+  .game-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(255,255,255,0.03) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .game-zone.state-wait {
+    border-color: var(--border);
+    background: var(--wait);
+    animation: pulse-wait 2s ease-in-out infinite;
+  }
+
+  .game-zone.state-ready {
+    border-color: var(--accent);
+    background: rgba(232,255,60,0.06);
+    box-shadow: 0 0 40px rgba(232,255,60,0.15), inset 0 0 40px rgba(232,255,60,0.05);
+    animation: pulse-ready 0.5s ease-in-out infinite alternate;
+  }
+
+  .game-zone.state-go {
+    border-color: var(--go);
+    background: rgba(60,255,221,0.08);
+    box-shadow: 0 0 60px rgba(60,255,221,0.3), inset 0 0 60px rgba(60,255,221,0.08);
+    animation: flash-go 0.12s ease-out;
+  }
+
+  .game-zone.state-result {
+    border-color: var(--accent3);
+    background: var(--panel);
+  }
+
+  .game-zone.state-fail {
+    border-color: var(--fail);
+    background: rgba(255,60,110,0.06);
+    box-shadow: 0 0 40px rgba(255,60,110,0.2);
+    animation: shake 0.3s ease-out;
+  }
+
+  @keyframes pulse-wait {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.85; }
+  }
+
+  @keyframes pulse-ready {
+    from { box-shadow: 0 0 20px rgba(232,255,60,0.1); }
+    to   { box-shadow: 0 0 50px rgba(232,255,60,0.25), inset 0 0 50px rgba(232,255,60,0.08); }
+  }
+
+  @keyframes flash-go {
+    from { background: rgba(60,255,221,0.3); }
+    to   { background: rgba(60,255,221,0.08); }
+  }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  .zone-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .zone-icon {
+    font-size: 40px;
+    line-height: 1;
+    transition: transform 0.1s;
+  }
+
+  .state-go .zone-icon {
+    animation: pop 0.2s ease-out;
+  }
+
+  @keyframes pop {
+    0% { transform: scale(0.6); }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
+
+  .zone-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    transition: color 0.15s;
+  }
+
+  .state-wait .zone-label { color: var(--muted); }
+  .state-ready .zone-label { color: var(--accent); }
+  .state-go .zone-label { color: var(--go); text-shadow: 0 0 20px rgba(60,255,221,0.6); }
+  .state-result .zone-label { color: var(--accent3); }
+  .state-fail .zone-label { color: var(--fail); }
+
+  .zone-hint {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    opacity: 0.6;
+  }
+
+  .result-time {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    color: var(--accent3);
+    text-shadow: 0 0 30px rgba(60,255,221,0.5);
+    animation: count-up 0.3s ease-out;
+  }
+
+  @keyframes count-up {
+    from { transform: scale(0.8); opacity: 0.5; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .result-unit {
+    font-size: 14px;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    margin-top: -4px;
+  }
+
+  .result-grade {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    letter-spacing: 0.2em;
+    padding: 3px 12px;
+    border-radius: 2px;
+  }
+
+  /* Stats row */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 10px;
+    text-align: center;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .stat-value.highlight { color: var(--accent); }
+  .stat-value.best { color: var(--go); }
+
+  /* History */
+  .history-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 16px;
+  }
+
+  .history-header {
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .history-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 44px;
+  }
+
+  .bar-wrap {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .bar {
+    background: var(--accent);
+    border-radius: 1px 1px 0 0;
+    min-height: 3px;
+    transition: height 0.3s ease-out, background 0.3s;
+    opacity: 0.7;
+  }
+
+  .bar.best-bar { background: var(--go); opacity: 1; }
+
+  /* Grade levels */
+  .grade-LEGEND { color: #ffd700; }
+  .grade-ULTRA  { color: var(--go); }
+  .grade-FAST   { color: var(--accent); }
+  .grade-GOOD   { color: var(--text); }
+  .grade-SLOW   { color: var(--muted); }
+
+  /* Countdown */
+  .countdown {
+    position: absolute;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 120px;
+    color: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    animation: countdown-pop 0.4s ease-out forwards;
+    text-shadow: 0 0 40px rgba(232,255,60,0.6);
+  }
+
+  @keyframes countdown-pop {
+    0% { transform: scale(1.4); opacity: 0.9; }
+    100% { transform: scale(0.8); opacity: 0; }
+  }
+
+  /* Bottom hint */
+  .bottom-hint {
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    opacity: 0.5;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="title">REFLEX</div>
+    <div class="subtitle">반응속도 테스트 — 얼마나 빠른가?</div>
+  </div>
+
+  <div class="game-zone state-idle" id="gameZone" onclick="handleClick()">
+    <div class="zone-content" id="zoneContent">
+      <div class="zone-icon" id="zoneIcon">⚡</div>
+      <div class="zone-label" id="zoneLabel">클릭하여 시작</div>
+      <div class="zone-hint" id="zoneHint">CLICK OR TAP</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">시도 횟수</div>
+      <div class="stat-value highlight" id="statAttempts">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">평균 반응속도</div>
+      <div class="stat-value" id="statAvg">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">최고 기록</div>
+      <div class="stat-value best" id="statBest">—</div>
+    </div>
+  </div>
+
+  <div class="history-section">
+    <div class="history-header">최근 기록 (ms)</div>
+    <div class="history-bars" id="historyBars">
+      <div style="width:100%;text-align:center;color:var(--muted);font-size:10px;align-self:center;letter-spacing:0.15em;">기록 없음</div>
+    </div>
+  </div>
+
+  <div class="bottom-hint">스페이스바 또는 터치로도 플레이 가능</div>
+</div>
+
+<script>
+const zone = document.getElementById('gameZone');
+const zoneIcon = document.getElementById('zoneIcon');
+const zoneLabel = document.getElementById('zoneLabel');
+const zoneHint = document.getElementById('zoneHint');
+const zoneContent = document.getElementById('zoneContent');
+const statAttempts = document.getElementById('statAttempts');
+const statAvg = document.getElementById('statAvg');
+const statBest = document.getElementById('statBest');
+const historyBars = document.getElementById('historyBars');
+
+let state = 'idle'; // idle | waiting | ready | result | fail
+let timer = null;
+let startTime = null;
+let attempts = 0;
+let history = [];
+let bestTime = null;
+
+const GRADES = [
+  { max: 150, label: 'LEGEND', icon: '👑', hint: '인간의 한계를 넘었다!' },
+  { max: 200, label: 'ULTRA',  icon: '⚡', hint: '초인적인 반응속도!' },
+  { max: 270, label: 'FAST',   icon: '🔥', hint: '엄청 빠르다!' },
+  { max: 350, label: 'GOOD',   icon: '✅', hint: '평균 이상이야' },
+  { max: Infinity, label: 'SLOW', icon: '🐢', hint: '더 빠르게 할 수 있어!' }
+];
+
+function getGrade(ms) {
+  return GRADES.find(g => ms < g.max);
+}
+
+function setState(s) {
+  state = s;
+  zone.className = 'game-zone state-' + s;
+}
+
+function handleClick() {
+  if (state === 'idle' || state === 'result' || state === 'fail') {
+    startWaiting();
+  } else if (state === 'waiting') {
+    tooEarly();
+  } else if (state === 'ready') {
+    measure();
+  }
+}
+
+function startWaiting() {
+  setState('wait');
+  zoneIcon.textContent = '⏳';
+  zoneLabel.textContent = '기다려...';
+  zoneHint.textContent = '초록불이 켜지면 클릭!';
+
+  const delay = 1500 + Math.random() * 3000;
+  timer = setTimeout(showGo, delay);
+}
+
+function showGo() {
+  setState('go');
+  startTime = performance.now();
+  zoneIcon.textContent = '🟢';
+  zoneLabel.textContent = '지금!';
+  zoneHint.textContent = '빨리 클릭!';
+}
+
+function tooEarly() {
+  clearTimeout(timer);
+  setState('fail');
+  zoneIcon.textContent = '❌';
+  zoneLabel.textContent = '너무 일찍!';
+  zoneHint.textContent = '초록불을 기다려야 해 — 클릭하여 재도전';
+}
+
+function measure() {
+  const elapsed = Math.round(performance.now() - startTime);
+  const grade = getGrade(elapsed);
+  attempts++;
+  history.push(elapsed);
+  if (!bestTime || elapsed < bestTime) bestTime = elapsed;
+
+  setState('result');
+
+  // Build result display
+  zoneContent.innerHTML = `
+    <div class="result-time">${elapsed}</div>
+    <div class="result-unit">밀리초 (ms)</div>
+    <div class="result-grade grade-${grade.label}">${grade.icon} ${grade.label} — ${grade.hint}</div>
+    <div class="zone-hint" style="margin-top:4px">클릭하여 재도전</div>
+  `;
+
+  updateStats();
+  updateBars();
+}
+
+function updateStats() {
+  statAttempts.textContent = attempts;
+  const avg = Math.round(history.reduce((a,b) => a+b, 0) / history.length);
+  statAvg.textContent = avg + 'ms';
+  statBest.textContent = bestTime + 'ms';
+}
+
+function updateBars() {
+  const recent = history.slice(-12);
+  const minVal = Math.min(...recent);
+  const maxVal = Math.max(...recent);
+  const range = maxVal - minVal || 1;
+
+  historyBars.innerHTML = recent.map(v => {
+    const pct = 15 + ((maxVal - v) / range) * 85; // invert: lower = taller bar
+    const isBest = v === bestTime;
+    return `<div class="bar-wrap"><div class="bar${isBest ? ' best-bar' : ''}" style="height:${pct}%"></div></div>`;
+  }).join('');
+}
+
+// Reset zone content for idle/wait states
+zone.addEventListener('animationend', () => {
+  if (state === 'wait') {
+    zoneContent.innerHTML = `
+      <div class="zone-icon" id="zoneIcon">⏳</div>
+      <div class="zone-label" id="zoneLabel">기다려...</div>
+      <div class="zone-hint" id="zoneHint">초록불이 켜지면 클릭!</div>
+    `;
+  }
+});
+
+// Fix: re-grab elements after innerHTML replacement
+function syncElements() {
+  return {
+    icon: zone.querySelector('.zone-icon'),
+    label: zone.querySelector('.zone-label'),
+    hint: zone.querySelector('.zone-hint')
+  };
+}
+
+// Initial state
+setState('idle');
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    handleClick();
+  }
+});
+</script>
+</body>
+</html>
