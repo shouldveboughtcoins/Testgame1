@@ -447,19 +447,24 @@ function setState(s) {
 function handleClick() {
   if (state === 'idle' || state === 'result' || state === 'fail') {
     startWaiting();
-  } else if (state === 'waiting') {
+  } else if (state === 'wait') {
     tooEarly();
-  } else if (state === 'ready') {
+  } else if (state === 'go') {
     measure();
   }
 }
 
+function setZoneContent(icon, label, hint) {
+  zoneContent.innerHTML = `
+    <div class="zone-icon">${icon}</div>
+    <div class="zone-label">${label}</div>
+    <div class="zone-hint">${hint}</div>
+  `;
+}
+
 function startWaiting() {
   setState('wait');
-  zoneIcon.textContent = '⏳';
-  zoneLabel.textContent = '기다려...';
-  zoneHint.textContent = '초록불이 켜지면 클릭!';
-
+  setZoneContent('⏳', '기다려...', '초록불이 켜지면 클릭!');
   const delay = 1500 + Math.random() * 3000;
   timer = setTimeout(showGo, delay);
 }
@@ -467,17 +472,13 @@ function startWaiting() {
 function showGo() {
   setState('go');
   startTime = performance.now();
-  zoneIcon.textContent = '🟢';
-  zoneLabel.textContent = '지금!';
-  zoneHint.textContent = '빨리 클릭!';
+  setZoneContent('🟢', '지금!', '빨리 클릭!');
 }
 
 function tooEarly() {
   clearTimeout(timer);
   setState('fail');
-  zoneIcon.textContent = '❌';
-  zoneLabel.textContent = '너무 일찍!';
-  zoneHint.textContent = '초록불을 기다려야 해 — 클릭하여 재도전';
+  setZoneContent('❌', '너무 일찍!', '초록불을 기다려야 해 — 클릭하여 재도전');
 }
 
 function measure() {
@@ -519,26 +520,6 @@ function updateBars() {
     const isBest = v === bestTime;
     return `<div class="bar-wrap"><div class="bar${isBest ? ' best-bar' : ''}" style="height:${pct}%"></div></div>`;
   }).join('');
-}
-
-// Reset zone content for idle/wait states
-zone.addEventListener('animationend', () => {
-  if (state === 'wait') {
-    zoneContent.innerHTML = `
-      <div class="zone-icon" id="zoneIcon">⏳</div>
-      <div class="zone-label" id="zoneLabel">기다려...</div>
-      <div class="zone-hint" id="zoneHint">초록불이 켜지면 클릭!</div>
-    `;
-  }
-});
-
-// Fix: re-grab elements after innerHTML replacement
-function syncElements() {
-  return {
-    icon: zone.querySelector('.zone-icon'),
-    label: zone.querySelector('.zone-label'),
-    hint: zone.querySelector('.zone-hint')
-  };
 }
 
 // Initial state
