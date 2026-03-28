@@ -193,6 +193,8 @@
     pointer-events: none;
   }
 
+  .game-zone * { pointer-events: none; }
+
   .zone-icon {
     font-size: 40px;
     line-height: 1;
@@ -376,7 +378,7 @@
     <div class="subtitle">반응속도 테스트 — 얼마나 빠른가?</div>
   </div>
 
-  <div class="game-zone state-idle" id="gameZone" onclick="handleClick()">
+  <div class="game-zone state-idle" id="gameZone">
     <div class="zone-content" id="zoneContent">
       <div class="zone-icon" id="zoneIcon">⚡</div>
       <div class="zone-label" id="zoneLabel">클릭하여 시작</div>
@@ -524,6 +526,9 @@ function updateBars() {
 
 // Initial state
 setState('idle');
+
+// Click handler — attached directly to zone element for Chrome compatibility
+zone.addEventListener('click', handleClick);
 
 // Keyboard support
 document.addEventListener('keydown', e => {
